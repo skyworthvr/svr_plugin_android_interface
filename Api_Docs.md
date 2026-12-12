@@ -603,8 +603,9 @@ Apk 安装/卸载接口。支持从 apk / xapk 文件解析包名、应用名、
 | `getProp` | `(String key, String defaultValue)` | `String` | 读取系统属性，不存在时返回默认值 |  |
 | `readFileToInt` | `(String path)` | `int` | 读取文件内容并转为 int 返回 |  |
 | `writeStringToFile` | `(String path, String value)` | `void` | 将字符串写入指定文件 |  |
-| `flashLed` | `(int type)` | `void` | 点亮 LED | `type` 取值由设备端约定 |
-| `blinkLed` | `(int type, int delayOn, int delayOff)` | `void` | LED 闪烁 | `delayOn` 亮时长，`delayOff` 灭时长 |
+| `flashLed` | `(int type)` | `void` | 点亮 LED 并接管 LED 控制权 | `type`：0 灭 / 1 红 / 2 绿 / 3 蓝，越界忽略；调用后系统电量灯效暂停，场景结束须调用 releaseLed 归还控制权 |
+| `blinkLed` | `(int type, int delayOn, int delayOff)` | `void` | LED 闪烁并接管 LED 控制权 | `type`：1 红 / 2 绿 / 3 蓝；`delayOn` 亮时长、`delayOff` 灭时长（毫秒，须大于 0），非法参数忽略；调用后系统电量灯效暂停，场景结束须调用 releaseLed 归还控制权 |
+| `releaseLed` | `()` | `void` | 释放 LED 控制权并熄灭 LED，归还系统管理 | flashLed/blinkLed 接管后，场景结束必须成对调用，否则系统电量灯效不恢复；旧固件上归还后灯效延迟到下次电池事件恢复 |
 
 ##### Listener（护眼模式状态回调）
 
@@ -796,6 +797,8 @@ FOTA 升级包信息数据类，承载服务端下发的升级包元数据（版
 | `cancelFotaThenCheck` | `()` | `void` | 取消 FOTA 升级后重新检查手柄 | 手柄检测弹窗优先级低于 FOTA 升级，在 FOTA 升级取消时调用 |
 | `setControllerListener` | `(HandshankControllerListener listener)` | `void` | 设置手柄控制器事件监听 | 传 null 可清除监听 |
 | `setConnectListener` | `(HandshankConnectListener listener)` | `void` | 注册手柄连接状态监听（连接/断开事件，回调 ON_CONNECT_CHANGED=605） | ⚠️ 需设备端 svrservice 同步支持 `HANDSHANK_SET_CONNECT_LISTENER(2318)`，否则该监听不生效；传 null 反注册 |
+| `setTypeSyncListener` | `(HandshankTypeSyncListener listener)` | `void` | 注册手柄型号同步监听（回调 ON_CONTROLLER_TYPE_SYNC=606） | 实测型号与生效值不一致且需重启重挂配置时回调；需设备端 svrservice 支持 `HANDSHANK_SET_TYPE_SYNC_LISTENER(2320)`；传 null 反注册 |
+| `setGripperDataListener` | `(GripperDataListener listener)` | `void` | 注册夹爪数据上行监听（回调 ON_GRIPPER_DATA=607） | 需设备端 svrservice 支持 `HANDSHANK_SET_GRIPPER_LISTENER(2319)`；传 null 反注册 |
 
 ##### HandshankListener
 
@@ -842,6 +845,18 @@ FOTA 升级包信息数据类，承载服务端下发的升级包元数据（版
 | 回调方法 | 参数 | 说明 |
 | --- | --- | --- |
 | `onConnectChanged` | `int lr, boolean connect` | 手柄连接状态变化，connect 为 true 表示已连接，false 表示已断开 |
+
+##### HandshankTypeSyncListener
+
+| 回调方法 | 参数 | 说明 |
+| --- | --- | --- |
+| `onControllerTypeSync` | `int type` | 手柄型号需同步；type 为实测手柄型号，2=ES202，3=ES203 |
+
+##### GripperDataListener
+
+| 回调方法 | 参数 | 说明 |
+| --- | --- | --- |
+| `onGripperData` | `int lr, byte[] data` | 接收到重组后的完整夹爪数据块；lr 0=左、1=右；data 为 3~21 字节且长度为 3 的倍数，广播多轮时同块可能重复，按最新值处理 |
 
 ##### HandshankControllerListener
 
@@ -1017,7 +1032,8 @@ Wifi 管理接口。提供 Wifi 开关与搜索、网络的添加/连接/断开/
 | `getWifiRssiLevel` | `()` | `int` | 获取当前 Wifi 信号等级 | 0-3，0 无信号，3 信号最强 |
 | `getWifiPassword` | `(String ssid)` | `String` | 获取已保存的 wifi 密码 |  |
 | `setDefaultCountryCode` | `(String country)` | `void` | 设置默认 wifi 国家码 |  |
-| `startHotspot` | `(String ssid, String password, int security)` | `boolean` | 开启 Wi-Fi 热点 | ssid 为热点名称；password 加密时需要且至少 8 位，开放模式可传 null；security 取值见公开常量；true 表示调用成功 |
+| `startHotspot` | `(String ssid, String password, int security)` | `boolean` | 开启 Wi-Fi 热点，不启用无人连接自动关闭 | ssid 为热点名称；password 加密时需要且至少 8 位，开放模式可传 null；security 取值见公开常量；true 表示调用成功；如需自动关闭请使用带 autoShutdown 参数的重载 |
+| `startHotspot` | `(String ssid, String password, int security, boolean autoShutdown)` | `boolean` | 开启 Wi-Fi 热点，并可配置无人连接时自动关闭 | autoShutdown 为 true 时，无设备连接达到系统超时时长后自动关闭热点；false 表示不自动关闭 |
 | `stopHotspot` | `()` | `boolean` | 关闭 Wi-Fi 热点 | true 表示调用成功 |
 | `isHotspotEnabled` | `()` | `boolean` | 查询 Wi-Fi 热点是否已开启 | true 表示热点已开启 |
 | `connectWifi` | `(Context context, String ssid, String password)` | `void` | 直接以 Intent（`svr.intent.action.CONNECT_WIFI`）方式请求连接 Wifi | 静态方法，不经过 SvrManager；通过 `ssid` / `password` 两个 extra 传给 `com.ssnwt.vr.server/com.ssnwt.vr.svrservice.SvrService` |
@@ -2266,8 +2282,9 @@ Device information APIs: read the device name, brand, model, CPU/GPU/board detai
 | `getProp` | `(String key, String defaultValue)` | `String` | Read a system property, returning the default value when absent |  |
 | `readFileToInt` | `(String path)` | `int` | Read a file and return its content as an int |  |
 | `writeStringToFile` | `(String path, String value)` | `void` | Write a string into the given file |  |
-| `flashLed` | `(int type)` | `void` | Turn the LED on | `type` is defined by the device side |
-| `blinkLed` | `(int type, int delayOn, int delayOff)` | `void` | Blink the LED | `delayOn` on duration, `delayOff` off duration |
+| `flashLed` | `(int type)` | `void` | Turn the LED on and take over LED control | `type`: 0 off / 1 red / 2 green / 3 blue, out-of-range ignored; system battery LED effects pause after this call, releaseLed must be called when the scene ends |
+| `blinkLed` | `(int type, int delayOn, int delayOff)` | `void` | Blink the LED and take over LED control | `type`: 1 red / 2 green / 3 blue; `delayOn` on duration and `delayOff` off duration (ms, must be positive), invalid params ignored; system battery LED effects pause after this call, releaseLed must be called when the scene ends |
+| `releaseLed` | `()` | `void` | Release LED control back to the system and turn the LED off | Must be called in pair after flashLed/blinkLed takes over, otherwise battery LED effects stay disabled; on old firmware the effects resume at the next battery event |
 
 ##### Listener (eye protection mode callback)
 
@@ -2459,6 +2476,8 @@ Controller (handshank) management APIs: bond and unbond the left/right controlle
 | `cancelFotaThenCheck` | `()` | `void` | Cancel the FOTA upgrade and re-check the controllers | The controller detection dialog has lower priority than the FOTA upgrade, so call this when the FOTA upgrade is cancelled |
 | `setControllerListener` | `(HandshankControllerListener listener)` | `void` | Register a controller event listener | Pass null to clear the listener |
 | `setConnectListener` | `(HandshankConnectListener listener)` | `void` | Register a controller connection state listener (connect/disconnect, callback ON_CONNECT_CHANGED=605) | ⚠️ Requires the device-side svrservice to support `HANDSHANK_SET_CONNECT_LISTENER(2318)`, otherwise the listener does not take effect; pass null to unregister |
+| `setTypeSyncListener` | `(HandshankTypeSyncListener listener)` | `void` | Register a controller type synchronization listener (callback ON_CONTROLLER_TYPE_SYNC=606) | Called when the detected type differs from the active value and a restart is required to remount the configuration; requires device-side svrservice support for `HANDSHANK_SET_TYPE_SYNC_LISTENER(2320)`; pass null to unregister |
+| `setGripperDataListener` | `(GripperDataListener listener)` | `void` | Register a gripper data uplink listener (callback ON_GRIPPER_DATA=607) | Requires device-side svrservice support for `HANDSHANK_SET_GRIPPER_LISTENER(2319)`; pass null to unregister |
 
 ##### HandshankListener
 
@@ -2505,6 +2524,18 @@ Controller (handshank) management APIs: bond and unbond the left/right controlle
 | Callback | Parameters | Description |
 | --- | --- | --- |
 | `onConnectChanged` | `int lr, boolean connect` | Controller connection state changed; connect true means connected, false means disconnected |
+
+##### HandshankTypeSyncListener
+
+| Callback | Parameters | Description |
+| --- | --- | --- |
+| `onControllerTypeSync` | `int type` | Controller type synchronization is required; type is the detected controller type, 2=ES202, 3=ES203 |
+
+##### GripperDataListener
+
+| Callback | Parameters | Description |
+| --- | --- | --- |
+| `onGripperData` | `int lr, byte[] data` | A complete reassembled gripper data block was received; lr 0=left, 1=right; data is 3-21 bytes and its length is a multiple of 3. Repeated blocks may arrive across broadcast rounds, so treat the latest value as current |
 
 ##### HandshankControllerListener
 
@@ -2680,7 +2711,8 @@ Wi-Fi management interface. Provides Wi-Fi on/off and scanning, network add/conn
 | `getWifiRssiLevel` | `()` | `int` | Gets the current Wi-Fi signal level | 0-3; 0 = no signal, 3 = strongest signal |
 | `getWifiPassword` | `(String ssid)` | `String` | Gets the saved password of the given SSID |  |
 | `setDefaultCountryCode` | `(String country)` | `void` | Sets the default Wi-Fi country code |  |
-| `startHotspot` | `(String ssid, String password, int security)` | `boolean` | Starts a Wi-Fi hotspot | ssid is the hotspot name; password is required for encrypted mode and must be at least 8 characters, may be null for open mode; security values are listed in the public constants; true indicates the call succeeded |
+| `startHotspot` | `(String ssid, String password, int security)` | `boolean` | Starts a Wi-Fi hotspot without idle auto-shutdown | ssid is the hotspot name; password is required for encrypted mode and must be at least 8 characters, may be null for open mode; security values are listed in the public constants; true indicates the call succeeded; use the autoShutdown overload to enable auto-shutdown |
+| `startHotspot` | `(String ssid, String password, int security, boolean autoShutdown)` | `boolean` | Starts a Wi-Fi hotspot with optional idle auto-shutdown | When autoShutdown is true, the system stops the hotspot after its idle timeout with no connected devices; false disables auto-shutdown |
 | `stopHotspot` | `()` | `boolean` | Stops the Wi-Fi hotspot | true indicates the call succeeded |
 | `isHotspotEnabled` | `()` | `boolean` | Queries whether the Wi-Fi hotspot is enabled | true indicates the hotspot is enabled |
 | `connectWifi` | `(Context context, String ssid, String password)` | `void` | Requests a Wi-Fi connection directly via an Intent (`svr.intent.action.CONNECT_WIFI`) | Static method; does not go through SvrManager. Passes `ssid` / `password` extras to `com.ssnwt.vr.server/com.ssnwt.vr.svrservice.SvrService` |

@@ -958,6 +958,9 @@ Calling a getter from a non-main thread before initialization completes blocks u
 <tr><td><code>getManufacturer</code></td><td><code>()</code></td><td><code>String</code></td><td>获取制造商</td><td></td></tr>
 <tr><td><code>getAndroidVersion</code></td><td><code>()</code></td><td><code>String</code></td><td>获取安卓版本</td><td></td></tr>
 <tr><td><code>getResolution</code></td><td><code>()</code></td><td><code>String</code></td><td>获取分辨率，格式为 宽x高</td><td></td></tr>
+<tr><td><code>getResolution</code></td><td><code>(int cameraType)</code></td><td><code>int[]</code></td><td>获取指定相机的配置分辨率，返回 <code>[width, height]</code></td><td><code>cameraType</code> 为 CAMERA_TYPE_RGB/TRACKING/CTRL；非法参数、旧服务或读取失败返回 <code>[-1, -1]</code></td></tr>
+<tr><td><code>getRGBFov</code></td><td><code>()</code></td><td><code>int[]</code></td><td>获取 RGB 相机水平、垂直、对角 FOV，返回 <code>[horizontal, vertical, diagonal]</code></td><td>旧服务或整体读取失败返回 <code>[-1, -1, -1]</code>，单属性无效仅对应项为 -1</td></tr>
+<tr><td><code>getCameraStatus</code></td><td><code>()</code></td><td><code>long</code></td><td>获取六路相机硬件在线状态位图</td><td>查询失败返回 0；仅表示硬件在线，不表示预览或录制持续出帧</td></tr>
 <tr><td><code>getSerialNumber</code></td><td><code>()</code></td><td><code>String</code></td><td>获取序列号（SN）</td><td></td></tr>
 <tr><td><code>getSoftwareVersion</code></td><td><code>()</code></td><td><code>String</code></td><td>获取软件版本号</td><td></td></tr>
 <tr><td><code>getSoftwareVersionCode</code></td><td><code>()</code></td><td><code>String</code></td><td>获取软件版本编码</td><td></td></tr>
@@ -999,8 +1002,52 @@ Calling a getter from a non-main thread before initialization completes blocks u
 <tr><td><code>getProp</code></td><td><code>(String key, String defaultValue)</code></td><td><code>String</code></td><td>读取系统属性，不存在时返回默认值</td><td></td></tr>
 <tr><td><code>readFileToInt</code></td><td><code>(String path)</code></td><td><code>int</code></td><td>读取文件内容并转为 int 返回</td><td></td></tr>
 <tr><td><code>writeStringToFile</code></td><td><code>(String path, String value)</code></td><td><code>void</code></td><td>将字符串写入指定文件</td><td></td></tr>
-<tr><td><code>flashLed</code></td><td><code>(int type)</code></td><td><code>void</code></td><td>点亮 LED</td><td><code>type</code> 取值由设备端约定</td></tr>
-<tr><td><code>blinkLed</code></td><td><code>(int type, int delayOn, int delayOff)</code></td><td><code>void</code></td><td>LED 闪烁</td><td><code>delayOn</code> 亮时长，<code>delayOff</code> 灭时长</td></tr>
+<tr><td><code>flashLed</code></td><td><code>(int type)</code></td><td><code>void</code></td><td>点亮 LED 并接管 LED 控制权</td><td><code>type</code>：0 灭 / 1 红 / 2 绿 / 3 蓝，越界忽略；调用后系统电量灯效暂停，场景结束须调用 releaseLed 归还控制权</td></tr>
+<tr><td><code>blinkLed</code></td><td><code>(int type, int delayOn, int delayOff)</code></td><td><code>void</code></td><td>LED 闪烁并接管 LED 控制权</td><td><code>type</code>：1 红 / 2 绿 / 3 蓝；<code>delayOn</code> 亮时长、<code>delayOff</code> 灭时长（毫秒，须大于 0），非法参数忽略；调用后系统电量灯效暂停，场景结束须调用 releaseLed 归还控制权</td></tr>
+<tr><td><code>releaseLed</code></td><td><code>()</code></td><td><code>void</code></td><td>释放 LED 控制权并熄灭 LED，归还系统管理</td><td>flashLed/blinkLed 接管后，场景结束必须成对调用，否则系统电量灯效不恢复；旧固件上归还后灯效延迟到下次电池事件恢复</td></tr>
+</tbody>
+</table>
+<h4>相机信息常量</h4>
+<table>
+<thead>
+<tr><th>常量</th><th>值</th><th>说明</th></tr>
+</thead>
+<tbody>
+<tr><td><code>CAMERA_TYPE_RGB</code></td><td><code>0</code></td><td>RGB 相机类型</td></tr>
+<tr><td><code>CAMERA_TYPE_TRACKING</code></td><td><code>1</code></td><td>定位灰度相机类型</td></tr>
+<tr><td><code>CAMERA_TYPE_CTRL</code></td><td><code>2</code></td><td>手柄定位灰度相机类型</td></tr>
+<tr><td><code>RESOLUTION_INDEX_WIDTH</code></td><td><code>0</code></td><td>分辨率数组宽度下标</td></tr>
+<tr><td><code>RESOLUTION_INDEX_HEIGHT</code></td><td><code>1</code></td><td>分辨率数组高度下标</td></tr>
+<tr><td><code>FOV_INDEX_HORIZONTAL</code></td><td><code>0</code></td><td>FOV 数组水平视场角下标</td></tr>
+<tr><td><code>FOV_INDEX_VERTICAL</code></td><td><code>1</code></td><td>FOV 数组垂直视场角下标</td></tr>
+<tr><td><code>FOV_INDEX_DIAGONAL</code></td><td><code>2</code></td><td>FOV 数组对角视场角下标</td></tr>
+<tr><td><code>CAMERA_VALUE_UNKNOWN</code></td><td><code>-1</code></td><td>相机数值未知或无效</td></tr>
+<tr><td><code>CAMERA_STATUS_MASK</code></td><td><code>0x00ffffffL</code></td><td>六路状态位图有效掩码</td></tr>
+<tr><td><code>CAMERA_STATUS_BITS_PER_CAMERA</code></td><td><code>4</code></td><td>每路状态占用的位数</td></tr>
+<tr><td><code>CAMERA_STATE_UNKNOWN</code></td><td><code>0</code></td><td>尚未初始化、读取失败或状态无法确定</td></tr>
+<tr><td><code>CAMERA_STATE_ONLINE</code></td><td><code>1</code></td><td>相机硬件在线</td></tr>
+<tr><td><code>CAMERA_STATE_OFFLINE</code></td><td><code>2</code></td><td>相机节点报告离线，或完整扫描未找到匹配节点</td></tr>
+<tr><td><code>CAMERA_INDEX_RIGHT_TOP</code></td><td><code>0</code></td><td>右上定位相机状态索引</td></tr>
+<tr><td><code>CAMERA_INDEX_LEFT_TOP</code></td><td><code>1</code></td><td>左上定位相机状态索引</td></tr>
+<tr><td><code>CAMERA_INDEX_RIGHT_BOTTOM</code></td><td><code>2</code></td><td>右下定位相机状态索引</td></tr>
+<tr><td><code>CAMERA_INDEX_LEFT_BOTTOM</code></td><td><code>3</code></td><td>左下定位相机状态索引</td></tr>
+<tr><td><code>CAMERA_INDEX_RGB_RIGHT</code></td><td><code>4</code></td><td>右侧 RGB 相机状态索引</td></tr>
+<tr><td><code>CAMERA_INDEX_RGB_LEFT</code></td><td><code>5</code></td><td>左侧 RGB 相机状态索引</td></tr>
+</tbody>
+</table>
+<h4>相机状态位布局</h4>
+<p><code>getCameraStatus()</code> 返回的每路状态占 4 bit，使用 <code>(status &gt;&gt;&gt; bitShift) &amp; 0xF</code> 提取。UNKNOWN 表示无法确定，OFFLINE 表示明确离线，两者不得混淆；该状态不表示预览、录制健康或持续出帧。</p>
+<table>
+<thead>
+<tr><th>相机位置</th><th>索引常量</th><th>bit shift</th></tr>
+</thead>
+<tbody>
+<tr><td>右上</td><td><code>CAMERA_INDEX_RIGHT_TOP</code></td><td><code>0</code></td></tr>
+<tr><td>左上</td><td><code>CAMERA_INDEX_LEFT_TOP</code></td><td><code>4</code></td></tr>
+<tr><td>右下</td><td><code>CAMERA_INDEX_RIGHT_BOTTOM</code></td><td><code>8</code></td></tr>
+<tr><td>左下</td><td><code>CAMERA_INDEX_LEFT_BOTTOM</code></td><td><code>12</code></td></tr>
+<tr><td>RGB 右</td><td><code>CAMERA_INDEX_RGB_RIGHT</code></td><td><code>16</code></td></tr>
+<tr><td>RGB 左</td><td><code>CAMERA_INDEX_RGB_LEFT</code></td><td><code>20</code></td></tr>
 </tbody>
 </table>
 <h4>Listener（护眼模式状态回调）</h4>
@@ -1222,6 +1269,8 @@ Calling a getter from a non-main thread before initialization completes blocks u
 <tr><td><code>cancelFotaThenCheck</code></td><td><code>()</code></td><td><code>void</code></td><td>取消 FOTA 升级后重新检查手柄</td><td>手柄检测弹窗优先级低于 FOTA 升级，在 FOTA 升级取消时调用</td></tr>
 <tr><td><code>setControllerListener</code></td><td><code>(HandshankControllerListener listener)</code></td><td><code>void</code></td><td>设置手柄控制器事件监听</td><td>传 null 可清除监听</td></tr>
 <tr><td><code>setConnectListener</code></td><td><code>(HandshankConnectListener listener)</code></td><td><code>void</code></td><td>注册手柄连接状态监听（连接/断开事件，回调 ON_CONNECT_CHANGED=605）</td><td>⚠️ 需设备端 svrservice 同步支持 <code>HANDSHANK_SET_CONNECT_LISTENER(2318)</code>，否则该监听不生效；传 null 反注册</td></tr>
+<tr><td><code>setTypeSyncListener</code></td><td><code>(HandshankTypeSyncListener listener)</code></td><td><code>void</code></td><td>注册手柄型号同步监听（回调 ON_CONTROLLER_TYPE_SYNC=606）</td><td>实测型号与生效值不一致且需重启重挂配置时回调；需设备端 svrservice 支持 <code>HANDSHANK_SET_TYPE_SYNC_LISTENER(2320)</code>；传 null 反注册</td></tr>
+<tr><td><code>setGripperDataListener</code></td><td><code>(GripperDataListener listener)</code></td><td><code>void</code></td><td>注册夹爪数据上行监听（回调 ON_GRIPPER_DATA=607）</td><td>需设备端 svrservice 支持 <code>HANDSHANK_SET_GRIPPER_LISTENER(2319)</code>；传 null 反注册</td></tr>
 </tbody>
 </table>
 <h4>HandshankListener</h4>
@@ -1289,6 +1338,24 @@ Calling a getter from a non-main thread before initialization completes blocks u
 </thead>
 <tbody>
 <tr><td><code>onConnectChanged</code></td><td><code>int lr, boolean connect</code></td><td>手柄连接状态变化，connect 为 true 表示已连接，false 表示已断开</td></tr>
+</tbody>
+</table>
+<h4>HandshankTypeSyncListener</h4>
+<table>
+<thead>
+<tr><th>回调方法</th><th>参数</th><th>说明</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onControllerTypeSync</code></td><td><code>int type</code></td><td>手柄型号需同步；type 为实测手柄型号，2=ES202，3=ES203</td></tr>
+</tbody>
+</table>
+<h4>GripperDataListener</h4>
+<table>
+<thead>
+<tr><th>回调方法</th><th>参数</th><th>说明</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onGripperData</code></td><td><code>int lr, byte[] data</code></td><td>接收到重组后的完整夹爪数据块；lr 0=左、1=右；data 为 3~21 字节且长度为 3 的倍数，广播多轮时同块可能重复，按最新值处理</td></tr>
 </tbody>
 </table>
 <h4>HandshankControllerListener</h4>
@@ -1456,7 +1523,8 @@ Calling a getter from a non-main thread before initialization completes blocks u
 <tr><td><code>getWifiRssiLevel</code></td><td><code>()</code></td><td><code>int</code></td><td>获取当前 Wifi 信号等级</td><td>0-3，0 无信号，3 信号最强</td></tr>
 <tr><td><code>getWifiPassword</code></td><td><code>(String ssid)</code></td><td><code>String</code></td><td>获取已保存的 wifi 密码</td><td></td></tr>
 <tr><td><code>setDefaultCountryCode</code></td><td><code>(String country)</code></td><td><code>void</code></td><td>设置默认 wifi 国家码</td><td></td></tr>
-<tr><td><code>startHotspot</code></td><td><code>(String ssid, String password, int security)</code></td><td><code>boolean</code></td><td>开启 Wi-Fi 热点</td><td>ssid 为热点名称；password 加密时需要且至少 8 位，开放模式可传 null；security 取值见公开常量；true 表示调用成功</td></tr>
+<tr><td><code>startHotspot</code></td><td><code>(String ssid, String password, int security)</code></td><td><code>boolean</code></td><td>开启 Wi-Fi 热点，不启用无人连接自动关闭</td><td>ssid 为热点名称；password 加密时需要且至少 8 位，开放模式可传 null；security 取值见公开常量；true 表示调用成功；如需自动关闭请使用带 autoShutdown 参数的重载</td></tr>
+<tr><td><code>startHotspot</code></td><td><code>(String ssid, String password, int security, boolean autoShutdown)</code></td><td><code>boolean</code></td><td>开启 Wi-Fi 热点，并可配置无人连接时自动关闭</td><td>autoShutdown 为 true 时，无设备连接达到系统超时时长后自动关闭热点；false 表示不自动关闭</td></tr>
 <tr><td><code>stopHotspot</code></td><td><code>()</code></td><td><code>boolean</code></td><td>关闭 Wi-Fi 热点</td><td>true 表示调用成功</td></tr>
 <tr><td><code>isHotspotEnabled</code></td><td><code>()</code></td><td><code>boolean</code></td><td>查询 Wi-Fi 热点是否已开启</td><td>true 表示热点已开启</td></tr>
 <tr><td><code>connectWifi</code></td><td><code>(Context context, String ssid, String password)</code></td><td><code>void</code></td><td>直接以 Intent（<code>svr.intent.action.CONNECT_WIFI</code>）方式请求连接 Wifi</td><td>静态方法，不经过 SvrManager；通过 <code>ssid</code> / <code>password</code> 两个 extra 传给 <code>com.ssnwt.vr.server/com.ssnwt.vr.svrservice.SvrService</code></td></tr>
@@ -2511,6 +2579,9 @@ Calling a getter from a non-main thread before initialization completes blocks u
 <tr><td><code>getManufacturer</code></td><td><code>()</code></td><td><code>String</code></td><td>Manufacturer</td><td></td></tr>
 <tr><td><code>getAndroidVersion</code></td><td><code>()</code></td><td><code>String</code></td><td>Android version</td><td></td></tr>
 <tr><td><code>getResolution</code></td><td><code>()</code></td><td><code>String</code></td><td>Resolution, in the form width x height</td><td></td></tr>
+<tr><td><code>getResolution</code></td><td><code>(int cameraType)</code></td><td><code>int[]</code></td><td>Get the configured resolution of the specified camera as <code>[width, height]</code></td><td><code>cameraType</code> is CAMERA_TYPE_RGB/TRACKING/CTRL; invalid input, an old service or a read failure returns <code>[-1, -1]</code></td></tr>
+<tr><td><code>getRGBFov</code></td><td><code>()</code></td><td><code>int[]</code></td><td>Get RGB horizontal, vertical and diagonal FOV as <code>[horizontal, vertical, diagonal]</code></td><td>An old service or total read failure returns <code>[-1, -1, -1]</code>; an invalid property sets only its corresponding item to -1</td></tr>
+<tr><td><code>getCameraStatus</code></td><td><code>()</code></td><td><code>long</code></td><td>Get the hardware online status bitmap for six cameras</td><td>Returns 0 on query failure; reports hardware presence only, not continuous preview or recording frames</td></tr>
 <tr><td><code>getSerialNumber</code></td><td><code>()</code></td><td><code>String</code></td><td>Serial number (SN)</td><td></td></tr>
 <tr><td><code>getSoftwareVersion</code></td><td><code>()</code></td><td><code>String</code></td><td>Software version</td><td></td></tr>
 <tr><td><code>getSoftwareVersionCode</code></td><td><code>()</code></td><td><code>String</code></td><td>Software version code</td><td></td></tr>
@@ -2552,8 +2623,52 @@ Calling a getter from a non-main thread before initialization completes blocks u
 <tr><td><code>getProp</code></td><td><code>(String key, String defaultValue)</code></td><td><code>String</code></td><td>Read a system property, returning the default value when absent</td><td></td></tr>
 <tr><td><code>readFileToInt</code></td><td><code>(String path)</code></td><td><code>int</code></td><td>Read a file and return its content as an int</td><td></td></tr>
 <tr><td><code>writeStringToFile</code></td><td><code>(String path, String value)</code></td><td><code>void</code></td><td>Write a string into the given file</td><td></td></tr>
-<tr><td><code>flashLed</code></td><td><code>(int type)</code></td><td><code>void</code></td><td>Turn the LED on</td><td><code>type</code> is defined by the device side</td></tr>
-<tr><td><code>blinkLed</code></td><td><code>(int type, int delayOn, int delayOff)</code></td><td><code>void</code></td><td>Blink the LED</td><td><code>delayOn</code> on duration, <code>delayOff</code> off duration</td></tr>
+<tr><td><code>flashLed</code></td><td><code>(int type)</code></td><td><code>void</code></td><td>Turn the LED on and take over LED control</td><td><code>type</code>: 0 off / 1 red / 2 green / 3 blue, out-of-range ignored; system battery LED effects pause after this call, releaseLed must be called when the scene ends</td></tr>
+<tr><td><code>blinkLed</code></td><td><code>(int type, int delayOn, int delayOff)</code></td><td><code>void</code></td><td>Blink the LED and take over LED control</td><td><code>type</code>: 1 red / 2 green / 3 blue; <code>delayOn</code> on duration and <code>delayOff</code> off duration (ms, must be positive), invalid params ignored; system battery LED effects pause after this call, releaseLed must be called when the scene ends</td></tr>
+<tr><td><code>releaseLed</code></td><td><code>()</code></td><td><code>void</code></td><td>Release LED control back to the system and turn the LED off</td><td>Must be called in pair after flashLed/blinkLed takes over, otherwise battery LED effects stay disabled; on old firmware the effects resume at the next battery event</td></tr>
+</tbody>
+</table>
+<h4>Camera information constants</h4>
+<table>
+<thead>
+<tr><th>Constant</th><th>Value</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>CAMERA_TYPE_RGB</code></td><td><code>0</code></td><td>RGB camera type</td></tr>
+<tr><td><code>CAMERA_TYPE_TRACKING</code></td><td><code>1</code></td><td>Tracking greyscale camera type</td></tr>
+<tr><td><code>CAMERA_TYPE_CTRL</code></td><td><code>2</code></td><td>Controller tracking greyscale camera type</td></tr>
+<tr><td><code>RESOLUTION_INDEX_WIDTH</code></td><td><code>0</code></td><td>Width index in the resolution array</td></tr>
+<tr><td><code>RESOLUTION_INDEX_HEIGHT</code></td><td><code>1</code></td><td>Height index in the resolution array</td></tr>
+<tr><td><code>FOV_INDEX_HORIZONTAL</code></td><td><code>0</code></td><td>Horizontal FOV index in the FOV array</td></tr>
+<tr><td><code>FOV_INDEX_VERTICAL</code></td><td><code>1</code></td><td>Vertical FOV index in the FOV array</td></tr>
+<tr><td><code>FOV_INDEX_DIAGONAL</code></td><td><code>2</code></td><td>Diagonal FOV index in the FOV array</td></tr>
+<tr><td><code>CAMERA_VALUE_UNKNOWN</code></td><td><code>-1</code></td><td>Unknown or invalid camera value</td></tr>
+<tr><td><code>CAMERA_STATUS_MASK</code></td><td><code>0x00ffffffL</code></td><td>Valid mask for the six-camera status bitmap</td></tr>
+<tr><td><code>CAMERA_STATUS_BITS_PER_CAMERA</code></td><td><code>4</code></td><td>Number of bits occupied by each camera state</td></tr>
+<tr><td><code>CAMERA_STATE_UNKNOWN</code></td><td><code>0</code></td><td>Not initialized, read failed, or state cannot be determined</td></tr>
+<tr><td><code>CAMERA_STATE_ONLINE</code></td><td><code>1</code></td><td>Camera hardware is online</td></tr>
+<tr><td><code>CAMERA_STATE_OFFLINE</code></td><td><code>2</code></td><td>The camera node reports offline, or a complete scan found no matching node</td></tr>
+<tr><td><code>CAMERA_INDEX_RIGHT_TOP</code></td><td><code>0</code></td><td>Right-top tracking camera state index</td></tr>
+<tr><td><code>CAMERA_INDEX_LEFT_TOP</code></td><td><code>1</code></td><td>Left-top tracking camera state index</td></tr>
+<tr><td><code>CAMERA_INDEX_RIGHT_BOTTOM</code></td><td><code>2</code></td><td>Right-bottom tracking camera state index</td></tr>
+<tr><td><code>CAMERA_INDEX_LEFT_BOTTOM</code></td><td><code>3</code></td><td>Left-bottom tracking camera state index</td></tr>
+<tr><td><code>CAMERA_INDEX_RGB_RIGHT</code></td><td><code>4</code></td><td>Right RGB camera state index</td></tr>
+<tr><td><code>CAMERA_INDEX_RGB_LEFT</code></td><td><code>5</code></td><td>Left RGB camera state index</td></tr>
+</tbody>
+</table>
+<h4>Camera status bit layout</h4>
+<p>Each state returned by <code>getCameraStatus()</code> occupies 4 bits; extract it with <code>(status &gt;&gt;&gt; bitShift) &amp; 0xF</code>. UNKNOWN means the state cannot be determined, while OFFLINE is a definite offline result; the two must not be confused. This state does not indicate preview, recording health or continuous frames.</p>
+<table>
+<thead>
+<tr><th>Camera position</th><th>Index constant</th><th>bit shift</th></tr>
+</thead>
+<tbody>
+<tr><td>Right top</td><td><code>CAMERA_INDEX_RIGHT_TOP</code></td><td><code>0</code></td></tr>
+<tr><td>Left top</td><td><code>CAMERA_INDEX_LEFT_TOP</code></td><td><code>4</code></td></tr>
+<tr><td>Right bottom</td><td><code>CAMERA_INDEX_RIGHT_BOTTOM</code></td><td><code>8</code></td></tr>
+<tr><td>Left bottom</td><td><code>CAMERA_INDEX_LEFT_BOTTOM</code></td><td><code>12</code></td></tr>
+<tr><td>RGB right</td><td><code>CAMERA_INDEX_RGB_RIGHT</code></td><td><code>16</code></td></tr>
+<tr><td>RGB left</td><td><code>CAMERA_INDEX_RGB_LEFT</code></td><td><code>20</code></td></tr>
 </tbody>
 </table>
 <h4>Listener (eye protection mode callback)</h4>
@@ -2771,6 +2886,8 @@ Calling a getter from a non-main thread before initialization completes blocks u
 <tr><td><code>cancelFotaThenCheck</code></td><td><code>()</code></td><td><code>void</code></td><td>Cancel the FOTA upgrade and re-check the controllers</td><td>The controller detection dialog has lower priority than the FOTA upgrade, so call this when the FOTA upgrade is cancelled</td></tr>
 <tr><td><code>setControllerListener</code></td><td><code>(HandshankControllerListener listener)</code></td><td><code>void</code></td><td>Register a controller event listener</td><td>Pass null to clear the listener</td></tr>
 <tr><td><code>setConnectListener</code></td><td><code>(HandshankConnectListener listener)</code></td><td><code>void</code></td><td>Register a controller connection state listener (connect/disconnect, callback ON_CONNECT_CHANGED=605)</td><td>⚠️ Requires the device-side svrservice to support <code>HANDSHANK_SET_CONNECT_LISTENER(2318)</code>, otherwise the listener does not take effect; pass null to unregister</td></tr>
+<tr><td><code>setTypeSyncListener</code></td><td><code>(HandshankTypeSyncListener listener)</code></td><td><code>void</code></td><td>Register a controller type synchronization listener (callback ON_CONTROLLER_TYPE_SYNC=606)</td><td>Called when the detected type differs from the active value and a restart is required to remount the configuration; requires device-side svrservice support for <code>HANDSHANK_SET_TYPE_SYNC_LISTENER(2320)</code>; pass null to unregister</td></tr>
+<tr><td><code>setGripperDataListener</code></td><td><code>(GripperDataListener listener)</code></td><td><code>void</code></td><td>Register a gripper data uplink listener (callback ON_GRIPPER_DATA=607)</td><td>Requires device-side svrservice support for <code>HANDSHANK_SET_GRIPPER_LISTENER(2319)</code>; pass null to unregister</td></tr>
 </tbody>
 </table>
 <h4>HandshankListener</h4>
@@ -2838,6 +2955,24 @@ Calling a getter from a non-main thread before initialization completes blocks u
 </thead>
 <tbody>
 <tr><td><code>onConnectChanged</code></td><td><code>int lr, boolean connect</code></td><td>Controller connection state changed; connect true means connected, false means disconnected</td></tr>
+</tbody>
+</table>
+<h4>HandshankTypeSyncListener</h4>
+<table>
+<thead>
+<tr><th>Callback</th><th>Parameters</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onControllerTypeSync</code></td><td><code>int type</code></td><td>Controller type synchronization is required; type is the detected controller type, 2=ES202, 3=ES203</td></tr>
+</tbody>
+</table>
+<h4>GripperDataListener</h4>
+<table>
+<thead>
+<tr><th>Callback</th><th>Parameters</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onGripperData</code></td><td><code>int lr, byte[] data</code></td><td>A complete reassembled gripper data block was received; lr 0=left, 1=right; data is 3-21 bytes and its length is a multiple of 3. Repeated blocks may arrive across broadcast rounds, so treat the latest value as current</td></tr>
 </tbody>
 </table>
 <h4>HandshankControllerListener</h4>
@@ -3005,7 +3140,8 @@ Calling a getter from a non-main thread before initialization completes blocks u
 <tr><td><code>getWifiRssiLevel</code></td><td><code>()</code></td><td><code>int</code></td><td>Gets the current Wi-Fi signal level</td><td>0-3; 0 = no signal, 3 = strongest signal</td></tr>
 <tr><td><code>getWifiPassword</code></td><td><code>(String ssid)</code></td><td><code>String</code></td><td>Gets the saved password of the given SSID</td><td></td></tr>
 <tr><td><code>setDefaultCountryCode</code></td><td><code>(String country)</code></td><td><code>void</code></td><td>Sets the default Wi-Fi country code</td><td></td></tr>
-<tr><td><code>startHotspot</code></td><td><code>(String ssid, String password, int security)</code></td><td><code>boolean</code></td><td>Starts a Wi-Fi hotspot</td><td>ssid is the hotspot name; password is required for encrypted mode and must be at least 8 characters, may be null for open mode; security values are listed in the public constants; true indicates the call succeeded</td></tr>
+<tr><td><code>startHotspot</code></td><td><code>(String ssid, String password, int security)</code></td><td><code>boolean</code></td><td>Starts a Wi-Fi hotspot without idle auto-shutdown</td><td>ssid is the hotspot name; password is required for encrypted mode and must be at least 8 characters, may be null for open mode; security values are listed in the public constants; true indicates the call succeeded; use the autoShutdown overload to enable auto-shutdown</td></tr>
+<tr><td><code>startHotspot</code></td><td><code>(String ssid, String password, int security, boolean autoShutdown)</code></td><td><code>boolean</code></td><td>Starts a Wi-Fi hotspot with optional idle auto-shutdown</td><td>When autoShutdown is true, the system stops the hotspot after its idle timeout with no connected devices; false disables auto-shutdown</td></tr>
 <tr><td><code>stopHotspot</code></td><td><code>()</code></td><td><code>boolean</code></td><td>Stops the Wi-Fi hotspot</td><td>true indicates the call succeeded</td></tr>
 <tr><td><code>isHotspotEnabled</code></td><td><code>()</code></td><td><code>boolean</code></td><td>Queries whether the Wi-Fi hotspot is enabled</td><td>true indicates the hotspot is enabled</td></tr>
 <tr><td><code>connectWifi</code></td><td><code>(Context context, String ssid, String password)</code></td><td><code>void</code></td><td>Requests a Wi-Fi connection directly via an Intent (<code>svr.intent.action.CONNECT_WIFI</code>)</td><td>Static method; does not go through SvrManager. Passes <code>ssid</code> / <code>password</code> extras to <code>com.ssnwt.vr.server/com.ssnwt.vr.svrservice.SvrService</code></td></tr>
